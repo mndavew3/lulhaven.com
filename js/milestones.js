@@ -1,5 +1,16 @@
-// generated from haven_wiki.db accomplishments — 874 rows, newest id 912
+// generated from haven_wiki.db accomplishments — 875 rows, newest id 913
 var milestonesDataset = [
+  {
+    "id": 913,
+    "date": "2026-12-05",
+    "theme": "Website / Marketing",
+    "impact": 2,
+    "summary": "The Haven 2027 theme now includes a dark default, an Auto/Light/Dark switch, and a prominent lulhaven.com link in the upper-left corner.",
+    "detail": null,
+    "benefit": "Users can choose their preferred visual mode and easily access lulhaven.com.",
+    "ref": "08f1722159",
+    "features": []
+  },
   {
     "id": 908,
     "date": "2026-11-16",
