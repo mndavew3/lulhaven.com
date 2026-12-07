@@ -1,5 +1,16 @@
-// generated from haven_wiki.db accomplishments — 875 rows, newest id 913
+// generated from haven_wiki.db accomplishments — 876 rows, newest id 914
 var milestonesDataset = [
+  {
+    "id": 914,
+    "date": "2026-12-06",
+    "theme": "Marketing & website",
+    "impact": 3,
+    "summary": "Haven 2027, our LuCI theme for OpenWrt, was announced on the OpenWrt forum, in its Community Builds, Projects & Packages section.",
+    "detail": "The topic shows the theme in four views and on a phone, answers common questions, and links the theme's page at lulhaven.com/haven2027, its GitHub repository and the latest release. Topic: https://forum.openwrt.org/t/haven-2027-a-contemporary-classic-luci-theme/256097",
+    "benefit": "Anyone who runs OpenWrt can now find the theme where the OpenWrt community looks for new projects, ask about it in the open and read the answers.",
+    "ref": "1808e097",
+    "features": []
+  },
   {
     "id": 913,
     "date": "2026-12-05",
