@@ -315,6 +315,11 @@
   .btn-manga { padding:9px 14px; font:600 13px system-ui, sans-serif; color:#04140f;
                background:#9fe0c8; border-radius:8px; text-decoration:none; }
   .gate-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  /* Motion sensitivity (Dave, 2026-12-09): one value, shown on the start screen and in the readout. */
+  .sens { display:flex; align-items:center; gap:8px; margin-top:6px; font:600 12px system-ui, sans-serif; color:#cfe9dd; }
+  .sens input { flex:1; min-width:0; accent-color:#4fd6a8; }
+  .sens .sensVal { min-width:3.2em; text-align:right; }
+  .gate-sens { max-width:340px; margin:14px auto 0; font-size:14px; }
    /* ================= ARC TWO — THE ROBOTIC VACUUM FLOOR (Dave, 2026-08-20) =========
       Design record: wiki #400. Arc two is a different RENDERER, not a reskin --
       a 2.5D floor drawn on its own full-screen canvas with its own loop, rather
@@ -425,6 +430,7 @@
     <button id="bAccel">accel: ON</button>
     <button id="bZero">re-centre</button>
   </div>
+  <label class="sens">motion <input type="range" class="sensRange" min="20" max="150" step="5"> <span class="sensVal"></span></label>
 </div>
 
 <div id="gate">
@@ -452,6 +458,7 @@
     <button id="goStart">Start</button>
     <button id="goTutorial" class="secondary">Tutorial</button>
   </div>
+  <label class="sens gate-sens">Motion sensitivity <input type="range" class="sensRange" min="20" max="150" step="5"> <span class="sensVal"></span></label>
   <div id="err"></div>
  </div>
 </div>
@@ -1477,6 +1484,26 @@
   // accelerometer and, for the absolute one, compass; it cannot drift), then devicemotion's
   // rotationRate turned about gravity's "up", which works in any screen rotation.
   var ORI_FRESH = 500, oriAt = -1e9, oriSrc = null, oriLast = null, upS = null;
+  // MOTION SENSITIVITY (Dave, 2026-12-09 16:27: "the crosshairs move too quickly ... We need
+  // to dampen how much phone movement affects gameplay ... a slider"). Every degree the PHONE
+  // turns moves the view motionSens degrees; a finger, the mouse and the keys are unchanged.
+  // A constant scale keeps the rule that turning back to the start shows the starting scene.
+  var SENS_KEY = 'havenGameMotionSens', motionSens = 0.5;
+  try { var sv = parseFloat(localStorage.getItem(SENS_KEY)); if (sv >= 0.2 && sv <= 1.5) motionSens = sv; } catch (e) {}
+  var sensRanges = document.querySelectorAll('.sensRange'), sensVals = document.querySelectorAll('.sensVal');
+  function showSens() {
+    var pct = Math.round(motionSens * 100);
+    sensRanges.forEach(function (r) { r.value = pct; });
+    sensVals.forEach(function (s) { s.textContent = pct + '%'; });
+  }
+  sensRanges.forEach(function (r) {
+    r.addEventListener('input', function () {
+      motionSens = clamp(parseFloat(r.value) / 100, 0.2, 1.5);
+      try { localStorage.setItem(SENS_KEY, String(motionSens)); } catch (e) {}
+      showSens();
+    });
+  });
+  showSens();
   function wrap180(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
   function screenAngle() { var o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
   // Heading and elevation of the back of the phone, from the spec's Z-X'-Y'' angles through the
@@ -1495,7 +1522,7 @@
     if (src === 'abs' && oriSrc === 'rel' && now - oriAt < ORI_FRESH) return;   // the compass one only stands in
     if (oriSrc === src && now - oriAt < ORI_FRESH) {
       var dy = L.flat ? 0 : wrap180(L.yaw - oriLast.yaw), dp = L.pitch - oriLast.pitch, sec = (now - oriAt) / 1000;
-      yaw = wrap180(yaw + dy); pitch = clamp(pitch + dp, -90, 90);
+      yaw = wrap180(yaw + dy * motionSens); pitch = clamp(pitch + dp * motionSens, -90, 90);
       if (sec > 0) peakRate = Math.max(peakRate, (Math.abs(dy) + Math.abs(dp)) / sec);
       aim();
     }
@@ -1602,7 +1629,7 @@
     // A live deviceorientation is the better source; the rates then only measure, so one turn
     // is never counted twice. Not clamped: turning back must land where it started.
     var useRate = !(performance.now() - oriAt < ORI_FRESH);
-    if (useRate) yaw = wrap180(yaw + gz * dt * gateVal * gain);
+    if (useRate) yaw = wrap180(yaw + gz * dt * gateVal * gain * motionSens);
     // The uncorrected integration, kept as a witness so the raw drift stays visible.
     pitchGyro = clamp(pitchGyro + gx * dt * gateVal, -arcY / 2, arcY / 2);
 
@@ -1636,7 +1663,7 @@
     // the ceiling, elev fell 63->0.5 while the integrated pitch fell 13.2->-23.1, and
     // coming up off the floor both rose together. They agree, so the pull is toward
     // truth rather than away from it.
-    if (useRate) pitch = clamp(pitch + gx * dt * gateVal * gain, -90, 90);
+    if (useRate) pitch = clamp(pitch + gx * dt * gateVal * gain * motionSens, -90, 90);
     if (usePitchGravity && haveAcc) {
       elevAvg += (elev - elevAvg) * Math.min(dt / REF_TAU, 1);   // the settled opinion
 
@@ -1657,7 +1684,7 @@
       // The dwell requirement stops it flickering on during the slow part of a sweep.
       stillFor = rot < STILL_RATE ? stillFor + dt : 0;
 
-      var errDeg = (elevAvg - elevZero) - pitch;
+      var errDeg = (elevAvg - elevZero) * motionSens - pitch;   // the phone's tilt, scaled as the view is
       if (stillFor > STILL_DWELL && Math.abs(errDeg) > DEADBAND) {
         // Past the dead zone: ease back at a fixed, gentle rate. Subtracting the
         // deadband means correction starts from ZERO at the threshold instead of
