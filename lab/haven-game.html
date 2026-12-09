@@ -1926,6 +1926,13 @@
   if (bg.complete && bg.naturalWidth) bg.onload();
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  // Dave, 2026-12-09 13:52: "Our game should also change to whatever the current mode is.
+  // It should be tested at least once a second and made to conform with the current mode."
+  // Events can be missed (a rotation app, fullscreen changes), so the size is also checked
+  // twice a second and the game re-laid whenever it no longer matches the screen.
+  setInterval(function () {
+    if (imgW && (window.innerWidth !== vw || window.innerHeight !== vh)) layout();
+  }, 500);
 
   // Real fullscreen, requested from inside the Start tap because browsers only grant it
   // during a user gesture. This is what removes Chrome's URL bar — and it also stops the
@@ -1934,9 +1941,7 @@
     var el = document.documentElement;
     var fn = el.requestFullscreen || el.webkitRequestFullscreen;
     if (fn) { try { fn.call(el, { navigationUI: 'hide' }); } catch (e) { try { fn.call(el); } catch (e2) {} } }
-    if (screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock('portrait').catch(function () {});
-    }
+    // No orientation lock: the game takes whichever way the phone is held (Dave, 2026-12-09).
   }
 
   // ================= SCORE + PROGRESS (client-only — no backend exists for this) =====
