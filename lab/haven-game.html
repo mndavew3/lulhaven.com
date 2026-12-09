@@ -1134,6 +1134,7 @@
   var move = 0, gateVal = 0;
   var tgtX=0, tgtY=0, posX=0, posY=0;
   var aimOX = 0, aimOY = 0, AIM_EDGE = 30;   // the angle past the picture's edge, as a crosshair offset (aim())
+  var EDGE_DAMP = 0.35;                      // past the edge the crosshair moves at 35% of the picture's rate
   var lastT = 0, events = 0, lastRate = 0, rateAt = 0, started = false, lastFrame = 0;
   var haveRate = null;              // null unknown, true/false once devicemotion speaks
 
@@ -1176,15 +1177,18 @@
     tgtY = -travY / 2 + invY * (pp / (arcY  / 2)) * (travY / 2);
     // The picture stops at its edge; the angle does not. What is left over moves the crosshair
     // the same way, so the edge stays in reach and turning back finds the same place again.
-    aimOX = clamp(-invX * (yaw - py) * k, -(vw / 2 - AIM_EDGE), vw / 2 - AIM_EDGE);
-    aimOY = clamp(-invY * (pitch - pp) * k, -(vh / 2 - AIM_EDGE), vh / 2 - AIM_EDGE);
+    // Dave, 2026-12-09 17:38: past the edge "the crosshairs jump to the edge ... That movement
+    // needs to be dampened further." The leftover moves the crosshair EDGE_DAMP as fast as the
+    // picture moved, so reaching the edge slows the aim down instead of flinging it outward.
+    aimOX = clamp(-invX * (yaw - py) * k * EDGE_DAMP, -(vw / 2 - AIM_EDGE), vw / 2 - AIM_EDGE);
+    aimOY = clamp(-invY * (pitch - pp) * k * EDGE_DAMP, -(vh / 2 - AIM_EDGE), vh / 2 - AIM_EDGE);
   }
   // A finger, the mouse or the keys: the same two numbers the phone writes, stopping where
   // the crosshair reaches the screen edge (no further in arc two, which has no crosshair).
   // Never pulls back an angle the phone put further out.
   function nudge(dy, dp) {
     var k = travX > 0 ? travX / ARC_X : 1;
-    var ry = ARC_X / 2 + (arcMode ? 0 : (vw / 2 - AIM_EDGE) / k), rp = (arcY || 30) / 2 + (arcMode ? 0 : (vh / 2 - AIM_EDGE) / k);
+    var ry = ARC_X / 2 + (arcMode ? 0 : (vw / 2 - AIM_EDGE) / (k * EDGE_DAMP)), rp = (arcY || 30) / 2 + (arcMode ? 0 : (vh / 2 - AIM_EDGE) / (k * EDGE_DAMP));
     yaw = dy > 0 ? Math.min(yaw + dy, Math.max(yaw, ry)) : Math.max(yaw + dy, Math.min(yaw, -ry));
     pitch = dp > 0 ? Math.min(pitch + dp, Math.max(pitch, rp)) : Math.max(pitch + dp, Math.min(pitch, -rp));
     aim();
