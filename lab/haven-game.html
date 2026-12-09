@@ -90,7 +90,8 @@
      hunting, and whether the crosshair is on something. Range and bearing live on
      the contacts themselves, because with three on screen a number in the corner is
      a fact with no owner. */
-  #scopechrome { position:fixed; left:0; right:0; top:0; padding:10px 12px;
+  #scopechrome { position:fixed; left:0; right:0; top:0;   /* clear of a notch or rounded corner (finding 11) */
+                 padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));
                  display:flex; justify-content:space-between; pointer-events:none;
                  font:600 13px/1 ui-monospace, Menlo, Consolas, monospace;
                  letter-spacing:1px; }
@@ -107,7 +108,7 @@
      contact arriving cost nothing, so there was no reason to hurry.
      Sits UNDER the IP42 line and clear of the banner at y=78, so nothing overlaps. */
   body:not(.started) #health { display:none; }
-  #health { position:fixed; left:12px; top:calc(34px + env(safe-area-inset-top)); z-index:4;
+  #health { position:fixed; left:calc(12px + env(safe-area-inset-left)); top:calc(34px + env(safe-area-inset-top)); z-index:4;
             display:flex; align-items:center; gap:7px; pointer-events:none;
             font:600 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em;
             color:rgba(180,255,215,.75); text-shadow:0 1px 3px rgba(0,0,0,.9); }
@@ -168,6 +169,17 @@
   #levelAdCountdown { font:800 26px/1 system-ui, sans-serif; color:#4fd6a8; margin-top:4px; }
   #levelAdContinue { padding:14px 30px; font:700 16px system-ui, sans-serif; color:#04140f;
                       background:#4fd6a8; border:0; border-radius:11px; margin-top:4px; }
+  /* A phone on its side is about 390 px tall: the full stack pushed Continue off the
+     bottom (finding 14). Shrink the pictures and the gaps so it all fits. */
+  @media (max-height: 500px) {
+    #levelAd { padding:10px; overflow-y:auto; }
+    #levelAdIntro, #levelAdMain { gap:5px; }
+    #levelAdPortrait { width:64px; height:64px; }
+    #levelAdHero { width:auto; max-height:26vh; }
+    #levelAdCta { padding:8px 12px; margin-top:2px; }
+    #levelAdCountdown { margin-top:0; }
+    #levelAdContinue { padding:10px 26px; margin-top:0; }
+  }
   /* A faint marker left at true centre while trimming, so it stays obvious how far the
      crosshair has been pulled off and which way it will snap back. */
   /* Radar (Dave, 2026-08-05): once targets can sit outside the view, the player needs to
@@ -182,11 +194,11 @@
      screen — caught on a phone screenshot, 2026-08-05. `started` on <body> is the single
      switch. */
   body:not(.started) #bHide, body:not(.started) #radar { display:none; }
-  #bHide { position:fixed; right:10px; bottom:calc(10px + env(safe-area-inset-bottom));
+  #bHide { position:fixed; right:calc(10px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom));
            z-index:5; padding:9px 14px; font:600 12px/1 system-ui, sans-serif;
            color:#dff; background:rgba(18,49,42,.82); border:1px solid #2f6f5e;
            border-radius:8px; }
-  #radar { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px;
+  #radar { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right));
            width:104px; height:57px; border:1px solid rgba(255,255,255,.30);
            border-radius:5px; background:rgba(0,10,8,.45); pointer-events:none; }
   /* Dave, 2026-08-06: the radar has to be FOUND before it can be used, and a quiet box
@@ -224,7 +236,7 @@
      exactly what happened (Dave, 2026-08-05, screenshot off the phone). Reserving the
      space is the fix; nudging the button would just move the collision. */
   #hud { position:fixed; left:0; right:0; bottom:0;
-         padding:6px 92px calc(6px + env(safe-area-inset-bottom)) 10px;
+         padding:6px calc(92px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
          font:10px/1.3 ui-monospace, Menlo, Consolas, monospace; color:#9fe8c8;
          background:linear-gradient(transparent, rgba(0,0,0,.72) 30%);
          transition:opacity .18s ease; }
@@ -337,11 +349,14 @@
    /* The cold open is ALWAYS skippable -- a repeat player must never be held in
       front of a cutscene they have already watched, least of all while a score
       they just earned is waiting behind it. */
-   #arcSkip { position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom));
+   #arcSkip { position:fixed; right:calc(14px + env(safe-area-inset-right)); bottom:calc(14px + env(safe-area-inset-bottom));
       z-index:13; display:none; padding:10px 18px; border-radius:999px; cursor:pointer;
       border:1px solid rgba(159,199,184,.45); background:rgba(4,20,15,.72);
       color:#cfe9dd; font:600 13px system-ui, sans-serif; }
    body.arcskip #arcSkip { display:block; }
+   /* The canvas cannot see env(); arcResize reads these four through a hidden probe. */
+   :root { --sat:env(safe-area-inset-top, 0px); --sar:env(safe-area-inset-right, 0px);
+      --sab:env(safe-area-inset-bottom, 0px); --sal:env(safe-area-inset-left, 0px); }
 </style>
 </head>
 <body>
@@ -551,7 +566,10 @@
   // and you do not land where you started — exactly like a mouse. That also undermines
   // the gravity correction, which only means something while screen position and real
   // tilt are the same quantity. Both are on switches so all four combinations can be felt.
-  var accelOn   = true;
+  // OFF since 2026-12-07: Dave's control design anchors the view ("if at any point we move
+  // the phone back around to where it started we should see the starting scene"), which
+  // the cost above rules out. The button still turns it on.
+  var accelOn   = false;
   var GAIN_SLOW = 0.25;    // multiplier at a crawl — the fine-aim zone
   var GAIN_FAST = 1.0;     // multiplier at speed — true 1:1
   var SLOW_RATE = 8;       // deg/sec at or below which gain is fully GAIN_SLOW
@@ -651,8 +669,11 @@
     return ((nextSeed >>> 0) % 100000) / 100000;
   }
   function spawnOne(approachS) {
+    // A backdrop narrower than the band (the grid, 1,197 px) would put contacts off the
+    // picture where no turn can reach them (finding 4): keep the band inside the picture.
+    var bx1 = imgW ? Math.min(BAND_X1, imgW - BAND_X0) : BAND_X1;
     var t = {
-      ix: BAND_X0 + rngFloat() * (BAND_X1 - BAND_X0),
+      ix: BAND_X0 + rngFloat() * (bx1 - BAND_X0),
       iy: BAND_Y0 + rngFloat() * (BAND_Y1 - BAND_Y0),
       sizeM: 15 + rngFloat() * 8,
       rangeFar: 420 + rngFloat() * 140,
@@ -689,7 +710,8 @@
     return clamp(levelSpawned / currentLevel().count, 0, 1);
   }
   function advance(nowMs) {
-    if (!runStart || campaignComplete || overrun || levelAdShowing) return;
+    // Paused while the page is hidden (finding 3); the time away is taken out on return.
+    if (!runStart || campaignComplete || overrun || levelAdShowing || document.hidden) return;
     var lv = currentLevel();
     var p = levelProgress(nowMs);
 
@@ -697,7 +719,7 @@
     // count, not a clock. levelSpawned is the pass condition's other half.
     var frameMs = lastAdvanceMs ? (nowMs - lastAdvanceMs) : 16;
     lastAdvanceMs = nowMs;
-    spawnAcc += frameMs;
+    if (!backdropPending) spawnAcc += frameMs;   // nothing spawns against a picture still loading
     var liveCount = TARGETS.filter(function (t) { return t.alive; }).length;
     var interval = levelIntervalAt(lv, p);
     while (spawnAcc >= interval && levelSpawned < lv.count) {
@@ -780,9 +802,8 @@
   // A phone turns; a desktop cannot. Arrows/WASD drive yaw and pitch directly, which
   // is the same pair of numbers the gyroscope writes — so the desktop is a genuine
   // rig for tuning, not a separate code path that can drift out of agreement.
-  // The wheel zooms. Mouse DRAG is deliberately left alone: it is already the
-  // crosshair trim, the exact analogue of the thumb, and stealing it for panning
-  // would break the control that works.
+  // The wheel zooms. A mouse drag pans the view when no phone motion is live, as a
+  // finger does (see the pointer path near the thumb trim, 2026-12-07).
   // 34 deg/s crossed the entire 45-degree arc in 1.3 seconds, which is a flick, not a
   // pan (Dave, 2026-08-06). 12 takes just under four seconds end to end — close to how
   // fast a person actually turns to look at something.
@@ -796,8 +817,25 @@
   // A key held while the window/tab loses focus never delivers its keyup here, so it
   // stays true and the view keeps panning by itself after refocus.
   window.addEventListener('blur', function () { keys = {}; });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) keys = {}; });
+  // Hidden = paused (finding 3): contacts do not age, the spawner does not fill, the music
+  // stops; on return the time away is taken off every clock, and the screen wake lock the
+  // browser dropped on hiding is asked for again.
+  var hiddenAtMs = 0, musicWasPlaying = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      keys = {}; hiddenAtMs = performance.now();
+      musicWasPlaying = !bgMusic.paused; bgMusic.pause();
+      return;
+    }
+    var away = hiddenAtMs ? performance.now() - hiddenAtMs : 0;
+    hiddenAtMs = 0;
+    TARGETS.forEach(function (t) { if (t.spawnedAtMs !== null) t.spawnedAtMs += away; });
+    if (lastAdvanceMs) lastAdvanceMs += away;
+    if (musicWasPlaying) bgMusic.play().catch(function () {});
+    if (document.body.classList.contains('started') && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function(){});
+  });
   window.addEventListener('wheel', function (e) {
+    if (!document.body.classList.contains('started') || arcMode) return;   // the start screen scrolls (finding 13)
     ZOOM = clamp(ZOOM * (e.deltaY > 0 ? 0.92 : 1.087), 1, 4);
     layout();
     e.preventDefault();
@@ -821,6 +859,16 @@
   var SEED = new Image(); SEED.src = 'blob-seed.png';
   var seedReady = false, srcData = null, SRC = 256;
   SEED.onload = function () { seedReady = true; };
+  // No seed picture (blocked or failed): draw a plain one, so contacts are never invisible
+  // while still able to breach (finding 6).
+  SEED.onerror = function () {
+    var c = document.createElement('canvas'); c.width = c.height = SRC;
+    var x = c.getContext('2d'), h = SRC / 2;
+    var g = x.createRadialGradient(h, h, 0, h, h, SRC * 0.42);
+    g.addColorStop(0, '#d8f4ff'); g.addColorStop(0.65, '#3d7fd8'); g.addColorStop(1, '#1a3c9a');
+    x.fillStyle = g; x.beginPath(); x.arc(h, h, SRC * 0.42, 0, Math.PI * 2); x.fill();
+    SEED = c; seedReady = true;
+  };
 
   var WARP = 0.26, GREEN = 0.40, GRAIN = 0.35, CHURN = 1.6;
 
@@ -1078,6 +1126,7 @@
   var pitchGyro = 0;                // the old integrated pitch, kept only as a witness
   var move = 0, gateVal = 0;
   var tgtX=0, tgtY=0, posX=0, posY=0;
+  var aimOX = 0, aimOY = 0, AIM_EDGE = 30;   // the angle past the picture's edge, as a crosshair offset (aim())
   var lastT = 0, events = 0, lastRate = 0, rateAt = 0, started = false, lastFrame = 0;
   var haveRate = null;              // null unknown, true/false once devicemotion speaks
 
@@ -1115,8 +1164,23 @@
   }
   // the single place yaw/pitch become a screen position
   function aim() {
-    tgtX = -travX / 2 + invX * (yaw   / (ARC_X / 2)) * (travX / 2);
-    tgtY = -travY / 2 + invY * (pitch / (arcY  / 2)) * (travY / 2);
+    var py = clamp(yaw, -ARC_X / 2, ARC_X / 2), pp = clamp(pitch, -arcY / 2, arcY / 2), k = travX > 0 ? travX / ARC_X : 0;
+    tgtX = -travX / 2 + invX * (py / (ARC_X / 2)) * (travX / 2);
+    tgtY = -travY / 2 + invY * (pp / (arcY  / 2)) * (travY / 2);
+    // The picture stops at its edge; the angle does not. What is left over moves the crosshair
+    // the same way, so the edge stays in reach and turning back finds the same place again.
+    aimOX = clamp(-invX * (yaw - py) * k, -(vw / 2 - AIM_EDGE), vw / 2 - AIM_EDGE);
+    aimOY = clamp(-invY * (pitch - pp) * k, -(vh / 2 - AIM_EDGE), vh / 2 - AIM_EDGE);
+  }
+  // A finger, the mouse or the keys: the same two numbers the phone writes, stopping where
+  // the crosshair reaches the screen edge (no further in arc two, which has no crosshair).
+  // Never pulls back an angle the phone put further out.
+  function nudge(dy, dp) {
+    var k = travX > 0 ? travX / ARC_X : 1;
+    var ry = ARC_X / 2 + (arcMode ? 0 : (vw / 2 - AIM_EDGE) / k), rp = (arcY || 30) / 2 + (arcMode ? 0 : (vh / 2 - AIM_EDGE) / k);
+    yaw = dy > 0 ? Math.min(yaw + dy, Math.max(yaw, ry)) : Math.max(yaw + dy, Math.min(yaw, -ry));
+    pitch = dp > 0 ? Math.min(pitch + dp, Math.max(pitch, rp)) : Math.max(pitch + dp, Math.min(pitch, -rp));
+    aim();
   }
   // Targets are re-laid on every layout because scale changes with the viewport; the
   // stored positions stay in natural image pixels so nothing accumulates rounding.
@@ -1246,12 +1310,15 @@
   function audioCtx() {
     if (!actx) {
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) actx = new AC();
+      if (AC) { try { actx = new AC(); } catch (e) { actx = null; } }
     }
-    if (actx && actx.state === 'suspended') actx.resume();
+    if (actx && actx.state === 'suspended') actx.resume().catch(function () {});
     return actx;
   }
-  function playFireSound() {
+  // Sound is never allowed to stop the game (finding 8): any Web Audio refusal is silent.
+  function playFireSound() { try { playFireSound0(); } catch (e) {} }
+  function playTargetPing(pan, urgency) { try { playTargetPing0(pan, urgency); } catch (e) {} }
+  function playFireSound0() {
     var ac = audioCtx(); if (!ac) return;
     var osc = ac.createOscillator(), gain = ac.createGain();
     osc.type = 'square';
@@ -1262,7 +1329,7 @@
     osc.connect(gain); gain.connect(ac.destination);
     osc.start(); osc.stop(ac.currentTime + 0.1);
   }
-  function playTargetPing(pan, urgency) {
+  function playTargetPing0(pan, urgency) {
     // 1940s active-sonar character (Dave, 2026-08-16): a pure, lower tone with a
     // fast attack and a long decaying tail -- the "ping.........." sound, not a
     // quick blip -- plus a faint slow vibrato, the warble a real tone gets from
@@ -1304,7 +1371,7 @@
     var restore = function () { bgMusic.volume = MUSIC_QUIET; clip.removeEventListener('ended', restore); };
     clip.addEventListener('ended', restore);
     clip.pause(); clip.currentTime = 0;
-    clip.play().catch(function () {});
+    clip.play().catch(restore);   // refused: 'ended' never comes, so undo the duck now
   }
 
   // Browsers refuse sound before a real user gesture -- this is that gesture, whichever
@@ -1315,7 +1382,14 @@
     document.removeEventListener('pointerdown', unlockAudioOnce);
     document.removeEventListener('keydown', unlockAudioOnce);
     audioCtx();
-    bgMusic.play().catch(function () {});
+    // Refused (a phone that did not count this as a gesture, finding 7): try again on the
+    // next touch or key, rather than staying silent for the whole visit.
+    bgMusic.play().catch(function () {
+      // the narration was refused with it; still on the start screen, it gets its turn again
+      if (!document.body.classList.contains('started')) gateNarrationPlayed = false;
+      document.addEventListener('pointerdown', unlockAudioOnce);
+      document.addEventListener('keydown', unlockAudioOnce);
+    });
     if (!gateNarrationPlayed) { gateNarrationPlayed = true; playVO(voGateNarrator); }
   }
   document.addEventListener('pointerdown', unlockAudioOnce);
@@ -1377,14 +1451,68 @@
     // earning its keep once the contact has closed to within the back half of its
     // approach, when a body-only stall would otherwise cost real ground.
     // (`fatal` is decided in fire(), at aim time -- see there.)
+    // Already resolved while the shot was in flight (breached, or killed by another
+    // shot): it counts once, never twice (finding 9).
+    if (!t.alive) return;
     if (fatal) {
       t.alive = false; t.el.classList.add('dead'); hits++;
       levelResolved++;   // the other of the two ways a contact resolves (Dave, 2026-08-07)
       retireRadarAttn();          // one kill proves they found it; stop shouting
-      if (navigator.vibrate) navigator.vibrate([28, 40, 28]);
+      if (navigator.vibrate) { try { navigator.vibrate([28, 40, 28]); } catch (e) {} }
     } else {
       if (!t.stalled) { t.stalled = true; stalls++; t.el.classList.add('stalled'); }
-      if (navigator.vibrate) navigator.vibrate(14);
+      if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
+    }
+  }
+
+  // ================= ONE INPUT LAYER (Dave, 2026-12-07) =================
+  // "use as many sensors as we possibly can ... maintain the original orientation ... if at
+  // any point we move the phone back around to where it started we should see the starting
+  // scene ... if there are no sensors whatsoever then dragging your finger on the phone or
+  // using the arrow keys on a keyboard will pan the view it should always be playable".
+  // Every source ADDS to the same two numbers, yaw (+ left) and pitch (+ up), degrees from
+  // where the run started: the phone, a finger, the mouse, the keys. Nothing clamps the
+  // phone's share, so turning back lands where it began; aim() stops the picture at its edge.
+  // Phone sources, best first: deviceorientation (the platform's own fusion of gyroscope,
+  // accelerometer and, for the absolute one, compass; it cannot drift), then devicemotion's
+  // rotationRate turned about gravity's "up", which works in any screen rotation.
+  var ORI_FRESH = 500, oriAt = -1e9, oriSrc = null, oriLast = null, upS = null;
+  function wrap180(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+  function screenAngle() { var o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
+  // Heading and elevation of the back of the phone, from the spec's Z-X'-Y'' angles through the
+  // rotation matrix: correct in any screen rotation, and steady near beta 90 (phone upright),
+  // where the three angles themselves swap values about.
+  function lookOf(e) {
+    var d = Math.PI / 180, a = e.alpha * d, b = e.beta * d, g = e.gamma * d;
+    var fx = -(Math.cos(g) * Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.sin(g));
+    var fy = -(Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.cos(g) * Math.sin(b));
+    var fz = -(Math.cos(b) * Math.cos(g));
+    return { yaw: Math.atan2(-fx, fy) / d, pitch: Math.asin(clamp(fz, -1, 1)) / d, flat: Math.abs(fz) > 0.97 };
+  }
+  function onOrientation(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;   // "can never provide": nulls
+    var src = e.type === 'deviceorientationabsolute' ? 'abs' : 'rel', now = performance.now(), L = lookOf(e);
+    if (src === 'abs' && oriSrc === 'rel' && now - oriAt < ORI_FRESH) return;   // the compass one only stands in
+    if (oriSrc === src && now - oriAt < ORI_FRESH) {
+      var dy = L.flat ? 0 : wrap180(L.yaw - oriLast.yaw), dp = L.pitch - oriLast.pitch, sec = (now - oriAt) / 1000;
+      yaw = wrap180(yaw + dy); pitch = clamp(pitch + dp, -90, 90);
+      if (sec > 0) peakRate = Math.max(peakRate, (Math.abs(dy) + Math.abs(dp)) / sec);
+      aim();
+    }
+    oriSrc = src; oriLast = L; oriAt = now;
+  }
+  // The W3C text and the S10e measurement agree: rotationRate alpha is about the device's X
+  // axis, beta Y, gamma Z. Browsers have used other orders, so the order is also MEASURED: a
+  // turn about the true "up" leaves gravity where it is and any other turn moves it, so the
+  // order whose prediction matches how gravity really moved wins. The spec order wins ties.
+  var AXES = [[0, 1, 2], [2, 0, 1], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 1, 0]], axisErr = [0, 0, 0, 0, 0, 0], axisMap = 0, AXIS_MARGIN = 0.03;
+  function learnAxes(a, b, dt) {
+    var d2r = Math.PI / 180, mv = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / dt;   // how fast "up" moved, rad/s
+    for (var p = 0; p < AXES.length; p++) {
+      var w = [0, 0, 0]; w[AXES[p][0]] = rA * d2r; w[AXES[p][1]] = rB * d2r; w[AXES[p][2]] = rG * d2r;
+      var pred = Math.hypot(w[1] * b[2] - w[2] * b[1], w[2] * b[0] - w[0] * b[2], w[0] * b[1] - w[1] * b[0]);
+      axisErr[p] += Math.abs(pred - mv) * dt;
+      if (axisErr[p] < axisErr[axisMap] - AXIS_MARGIN) axisMap = p;
     }
   }
 
@@ -1398,7 +1526,10 @@
     events++;
 
     var now = e.timeStamp || performance.now();
-    var dt = e.interval ? e.interval / 1000 : (lastT ? (now - lastT) / 1000 : 0.016);
+    // The W3C text says milliseconds; some browsers have sent seconds. Under 1 can only be
+    // seconds (1 ms would be a thousand readings a second), so it is read that way (finding 15).
+    var iv = e.interval;
+    var dt = iv ? (iv < 1 ? iv : iv / 1000) : (lastT ? (now - lastT) / 1000 : 0.016);
     lastT = now;
     if (dt <= 0 || dt > 0.25) dt = 0.016;          // ignore stalls / tab switches
 
@@ -1413,7 +1544,20 @@
     //   gamma never exceeded 8 deg/s in either motion — it carries no usable signal,
     //   and it was the axis this code had driving yaw.
     // So yaw comes from beta and pitch from alpha on this device.
-    var gz = rB, gx = rA;
+    // That was one phone held upright. Now: which way is up comes from gravity when the phone
+    // reports it (a tenth of a second of smoothing keeps hand shake out), else from the screen's
+    // rotation angle; the turn is the rate about up, the tilt the rate about the screen's level axis.
+    var Gu = e.accelerationIncludingGravity || {}, gv = [Gu.x || 0, Gu.y || 0, Gu.z || 0], gm = Math.hypot(gv[0], gv[1], gv[2]), up;
+    if (gm > 3) {
+      var ks = Math.min(dt / 0.1, 1), was = upS;
+      upS = was ? was.map(function (u, i) { return u + (gv[i] / gm - u) * ks; }) : gv.map(function (v) { return v / gm; });
+      up = upS;
+      if (was && Math.max(Math.abs(rA), Math.abs(rB), Math.abs(rG)) > 10) learnAxes(was, up, dt);
+    } else { var sa = screenAngle() * Math.PI / 180; up = [Math.sin(sa), Math.cos(sa), 0]; }
+    var AX = AXES[axisMap], w3 = [0, 0, 0]; w3[AX[0]] = rA; w3[AX[1]] = rB; w3[AX[2]] = rG;
+    var hl = Math.hypot(up[0], up[1]);
+    var gz = w3[0] * up[0] + w3[1] * up[1] + w3[2] * up[2];               // turning about up: + left
+    var gx = hl > 0.2 ? (w3[0] * up[1] - w3[1] * up[0]) / hl : w3[0];     // tilting: + up
 
     // --- the movement factor, from BOTH sensors
     rot = Math.abs(gz) + Math.abs(gx);              // deg/sec
@@ -1455,7 +1599,10 @@
     // Gain from the COMBINED rate, not per-axis — a mouse accelerates on total speed,
     // so a fast diagonal sweep should not have one axis crawling while the other flies.
     gain = gainFor(rot);
-    yaw   = clamp(yaw   + gz * dt * gateVal * gain, -ARC_X / 2, ARC_X / 2);
+    // A live deviceorientation is the better source; the rates then only measure, so one turn
+    // is never counted twice. Not clamped: turning back must land where it started.
+    var useRate = !(performance.now() - oriAt < ORI_FRESH);
+    if (useRate) yaw = wrap180(yaw + gz * dt * gateVal * gain);
     // The uncorrected integration, kept as a witness so the raw drift stays visible.
     pitchGyro = clamp(pitchGyro + gx * dt * gateVal, -arcY / 2, arcY / 2);
 
@@ -1489,7 +1636,7 @@
     // the ceiling, elev fell 63->0.5 while the integrated pitch fell 13.2->-23.1, and
     // coming up off the floor both rose together. They agree, so the pull is toward
     // truth rather than away from it.
-    pitch = clamp(pitch + gx * dt * gateVal * gain, -arcY / 2, arcY / 2);
+    if (useRate) pitch = clamp(pitch + gx * dt * gateVal * gain, -90, 90);
     if (usePitchGravity && haveAcc) {
       elevAvg += (elev - elevAvg) * Math.min(dt / REF_TAU, 1);   // the settled opinion
 
@@ -1541,20 +1688,21 @@
     // one that looks correct while reading the code.
     var kx = (keys['arrowleft'] || keys['a'] ? 1 : 0) - (keys['arrowright'] || keys['d'] ? 1 : 0);
     var ky = (keys['arrowup'] || keys['w'] ? 1 : 0) - (keys['arrowdown'] || keys['s'] ? 1 : 0);
-    if (kx || ky) {
-      yaw = clamp(yaw + kx * PAN_RATE * kdt, -ARC_X / 2, ARC_X / 2);
-      pitch = clamp(pitch + ky * PAN_RATE * kdt, -arcY / 2, arcY / 2);
-      aim();
-    }
+    if (kx || ky) nudge(kx * PAN_RATE * kdt, ky * PAN_RATE * kdt);
     advance(t);
-    posX += (tgtX - posX) * SMOOTH;
-    posY += (tgtY - posY) * SMOOTH;
+    // Easing per SECOND, not per frame (finding 10): what 0.25 a frame did at 60 frames a
+    // second, so a 120 Hz screen no longer settles twice as fast and a 30 Hz one half.
+    var sm = 1 - Math.pow(1 - SMOOTH, kdt * 60);
+    posX += (tgtX - posX) * sm;
+    posY += (tgtY - posY) * sm;
     draw();
-    // While the thumb is down the crosshair tracks it exactly — any easing there would
-    // feel like lag against your own finger. On release the target becomes zero and this
-    // same lerp becomes the snap-back.
-    if (dragging) { crossX = crossTX; crossY = crossTY; }
-    else { crossX += (crossTX - crossX) * 0.3; crossY += (crossTY - crossY) * 0.3; }
+    // While the thumb trims, the crosshair tracks it exactly — any easing there would feel
+    // like lag against your own finger. On release the trim becomes zero and this same lerp
+    // becomes the snap-back. aimOX/OY carry the angle past the picture's edge (aim()).
+    var cbx = trimBoundX(), cby = vh / 2 - TRIM_MARGIN;
+    var cxT = clamp(crossTX + aimOX, -cbx, cbx), cyT = clamp(crossTY + aimOY, -cby, cby);
+    if (dragging && !dragPans) { crossX = cxT; crossY = cyT; }
+    else { var cs = 1 - Math.pow(0.7, kdt * 60); crossX += (cxT - crossX) * cs; crossY += (cyT - crossY) * cs; }
 
     // Player: direct input, unchanged. Gnomes: migrate toward the nearest unclaimed
     // live target (see GNOME_CHASE_RATE above) instead of riding a fixed offset.
@@ -1581,12 +1729,13 @@
         }
         claimedTargets.push(dest);
       }
+      var gc = 1 - Math.pow(1 - GNOME_CHASE_RATE, kdt * 60);   // per second, as above
       if (dest) {
-        gsh.x += ((posX + dest.ix * scale - vw / 2) - gsh.x) * GNOME_CHASE_RATE;
-        gsh.y += ((posY + dest.iy * scale - vh / 2) - gsh.y) * GNOME_CHASE_RATE;
+        gsh.x += ((posX + dest.ix * scale - vw / 2) - gsh.x) * gc;
+        gsh.y += ((posY + dest.iy * scale - vh / 2) - gsh.y) * gc;
       } else {
-        gsh.x += ((crossX + gsh.dx) - gsh.x) * GNOME_CHASE_RATE;
-        gsh.y += (crossY - gsh.y) * GNOME_CHASE_RATE;
+        gsh.x += ((crossX + gsh.dx) - gsh.x) * gc;
+        gsh.y += (crossY - gsh.y) * gc;
       }
       var ct = 'translate(-50%,-50%) translate3d(' + gsh.x + 'px,' + gsh.y + 'px,0)';
       gsh.el.style.transform = ct;
@@ -1751,14 +1900,29 @@
                    'ar-backdrop.jpg',                  //            55
                    'ar-backdrop-pittsburgh-big.jpg',   //            62
                    'ar-backdrop-singapore.jpg'];       //            86
-  var backdropIx = 0;
+  var backdropIx = 0, backdropPending = false;
   function setBackdrop(i) {
     backdropIx = ((i % BACKDROPS.length) + BACKDROPS.length) % BACKDROPS.length;
     var want = BACKDROPS[backdropIx];
-    if (bg.getAttribute('src') !== want) bg.src = want;   // onload re-runs layout()
+    if (bg.getAttribute('src') === want) { backdropPending = false; return; }
+    // Loaded aside first and swapped in only once it has arrived: a change that fails
+    // (offline, blocked) keeps the picture already on screen instead of blanking it.
+    // Until then the spawner waits, so contacts are placed on the picture they appear on.
+    backdropPending = true;
+    var pre = new Image();
+    // Decoded aside as well (finding 12): most pictures are 6000 px wide, and decoding one on
+    // the frame that first shows it held that frame 150-180 ms on the test rig.
+    var swap = function () { if (BACKDROPS[backdropIx] === want) bg.src = want; };   // bg.onload re-runs layout()
+    pre.onload = function () { if (pre.decode) pre.decode().then(swap, swap); else swap(); };
+    pre.onerror = function () { if (BACKDROPS[backdropIx] === want) backdropPending = false; };
+    pre.src = want;
   }
 
-  bg.onload = function () { imgW = bg.naturalWidth; imgH = bg.naturalHeight; layout(); };
+  bg.onload = function () { bg.style.visibility = ''; imgW = bg.naturalWidth; imgH = bg.naturalHeight; backdropPending = false; layout(); };
+  // No picture at all (the first backdrop failed): lay out a picture-sized plain field
+  // the size the reachable band was measured on, so the view still moves and plays.
+  bg.onerror = function () { backdropPending = false; if (imgW) return; bg.style.visibility = 'hidden'; imgW = 2048; imgH = 1118; layout(); };
+  if (bg.complete && !bg.naturalWidth && bg.getAttribute('src')) bg.onerror();
   if (bg.complete && bg.naturalWidth) bg.onload();
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
@@ -1877,7 +2041,10 @@
   // Only the two beats of toast coaching below are conditional; spawning/campaign start
   // is unchanged either way.
   function listen(skipTutorial) {
-    window.addEventListener('devicemotion', onMotion, true);   // the ONLY motion source
+    window.addEventListener('devicemotion', onMotion, true);
+    window.addEventListener('deviceorientation', onOrientation, true);
+    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    yaw = 0; pitch = 0; oriSrc = null; aim();   // where the phone points now is the start
     started = true;
     runStart = performance.now();   // the approach clock starts when the run does
     levelStartMs = runStart; lastAdvanceMs = runStart; spawnAcc = 0;
@@ -1946,8 +2113,8 @@
         // real cause is to allow motion and reload.
         tutorialBeat = 1;
         toast(coarse
-          ? 'No movement detected. If you declined motion access, reload and allow it — meanwhile, drag with your thumb to aim.'
-          : 'Arrow keys or WASD to look around, mouse wheel to zoom. Drag with the mouse to fine-tune the crosshair.', 9000);
+          ? 'No movement detected. Drag to look around. To look by turning, allow motion access and reload.'
+          : 'Arrow keys, WASD or a mouse drag to look around, mouse wheel to zoom.', 9000);
         noMotionToastSeq = toastSeq;
         setTimeout(beatTwo, 9600);
       }
@@ -1956,15 +2123,17 @@
 
   // Shared by both landing buttons — each is its own direct tap gesture, so each gets
   // its own full run at the fullscreen/motion request. Only skipTutorial differs.
+  // Never refuses (Dave, 2026-12-07: "it should always be playable"). The sensors are asked
+  // for inside this tap, because iPhone grants only inside one, and the run starts at once:
+  // granted, readings begin arriving; refused, dismissed or never answered, a drag and the
+  // keys look around, and the tutorial's measurement says so.
   function startRun(skipTutorial) {
-    var DME = window.DeviceMotionEvent;
-    if (!DME) { err.textContent = 'This browser has no DeviceMotion support.'; return; }
-    if (typeof DME.requestPermission === 'function') {          // iOS 13+
-      DME.requestPermission().then(function (r) {
-        if (r === 'granted') listen(skipTutorial);
-        else err.textContent = 'Motion access denied. Settings → Safari → Motion & Orientation Access.';
-      }).catch(function (e) { err.textContent = 'Motion request failed: ' + e; });
-    } else { listen(skipTutorial); }
+    [window.DeviceMotionEvent, window.DeviceOrientationEvent].forEach(function (E) {
+      if (E && typeof E.requestPermission === 'function') {
+        try { E.requestPermission().catch(function () {}); } catch (e) {}
+      }
+    });
+    listen(skipTutorial);
   }
   document.getElementById('goStart').onclick = function () {
     audioCtx();   // unlock/create on the real click gesture, not on first fire()
@@ -2011,6 +2180,12 @@
       if (tEl && tEl.parentNode) tEl.parentNode.removeChild(tEl);
     }
     TARGETS.length = 0;         // stale contacts must not carry into the next run
+    // Leaving from arc two (finding 5): stop its loop and clear its screens, or the next
+    // Start lands back in arc two with no way out but a reload.
+    if (arcMode || document.body.classList.contains('arc')) {
+      cancelAnimationFrame(arcRaf); arcMode = null; rbEnded = true; arcHideText();
+      document.body.classList.remove('arc', 'arcskip');
+    }
     document.body.classList.remove('started', 'overrun', 'levelad');
     gateEl.classList.remove('hide');
     var exitFn = document.exitFullscreen || document.webkitExitFullscreen;
@@ -2044,6 +2219,7 @@
   // stays false, so gateVal stays 1 and the gate is simply inert.
   var ab = document.getElementById('bAccel');
   ab.classList.toggle('on', accelOn);
+  ab.textContent = 'accel: ' + (accelOn ? 'ON' : 'OFF');
   ab.onclick = function () {
     accelOn = !accelOn;
     ab.classList.toggle('on', accelOn);
@@ -2151,7 +2327,7 @@
   }
 
   function trimStart(x, y) {
-    if (!started) return;
+    if (!started && !arcMode) return;
     dragging = true; dragTravel = 0;
     lastFX = x; lastFY = y;
     homeEl.classList.add('show');
@@ -2161,6 +2337,7 @@
     var dx = (x - lastFX) * TRIM_GAIN, dy = (y - lastFY) * TRIM_GAIN;
     lastFX = x; lastFY = y;
     dragTravel += Math.abs(dx) + Math.abs(dy);
+    if (dragPans) { var dpp = ARC_X / Math.max(vw, 1); nudge(invX * dx * dpp, invY * dy * dpp); return; }
     var bx = trimBoundX();
     crossTX = clamp(crossTX + dx, -bx, bx);
     crossTY = clamp(crossTY + dy, -(vh / 2 - TRIM_MARGIN), vh / 2 - TRIM_MARGIN);
@@ -2186,32 +2363,47 @@
     hideBtn.textContent = nowHidden ? 'show' : 'hide';
   };
 
-  // Chrome SYNTHESISES a mouse sequence after every touch, so the desktop fallback below
-  // was running trimEnd a second time — the toggle fired twice and landed exactly where
-  // it started, which is indistinguishable from nothing happening (Dave, 2026-08-05:
-  // "tap to hide is not working for me"). Once a real touch is seen, the mouse path is
-  // dead for the rest of the session.
-  var sawTouch = false;
-
-  stage.addEventListener('touchstart', function (e) {
-    sawTouch = true;
-    trimStart(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: true });
-  stage.addEventListener('touchmove', function (e) {
-    e.preventDefault();
-    trimMove(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: false });
-  stage.addEventListener('touchend', trimEnd);
-  stage.addEventListener('touchcancel', trimEnd);
-
-  // Mouse equivalents so the same code can be exercised from a desktop browser.
-  stage.addEventListener('mousedown', function (e) {
-    if (sawTouch) return; trimStart(e.clientX, e.clientY);
+  // ONE pointer path for finger, mouse and pen (2026-12-07). Pointer Events report each
+  // contact once, so there is no synthesised mouse to filter out after a touch and the mouse
+  // keeps working on a touch laptop (finding 13); a release anywhere, even outside the
+  // window, ends the drag. With the phone's motion live, a drag is the thumb trim above.
+  // With no motion (none on this device, refused, or not moved yet), and always in arc two,
+  // a drag pans the view as other games do (Dave, 2026-12-07: "dragging your finger on the
+  // phone or using the arrow keys on a keyboard will pan the view"); one screen-width drag
+  // crosses the whole picture. A tap shoots only with fire OFF: with auto-fire on, the dwell
+  // shoots, as Dave chose over fire-on-touch (2026-08-05).
+  var dragPans = false, dragId = null, downAt = 0;
+  window.addEventListener('pointerdown', function (e) {
+    if (dragId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (levelAdShowing || (e.target.closest && e.target.closest('button, a, input, select, label, #gate'))) return;
+    dragPans = !!arcMode || peakRate < MOTION_FLOOR;
+    trimStart(e.clientX, e.clientY);
+    if (dragging) { dragId = e.pointerId; downAt = performance.now(); }
   });
-  stage.addEventListener('mousemove', function (e) {
-    if (sawTouch) return; trimMove(e.clientX, e.clientY);
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== dragId) return;
+    if (e.pointerType === 'mouse' && !e.buttons) { endDrag(e); return; }
+    trimMove(e.clientX, e.clientY);
   });
-  stage.addEventListener('mouseup', function () { if (sawTouch) return; trimEnd(); });
+  function endDrag(e) {
+    if (e.pointerId !== dragId) return;
+    var tap = dragTravel < 10 && performance.now() - downAt < 400;
+    dragId = null; trimEnd();
+    if (tap && !autoFire && !arcMode) tapFire();
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', function () { if (dragId !== null) { dragId = null; trimEnd(); } });
+  // A mouse drag over the backdrop <img> starts the browser's own image drag, which cancels
+  // the pointer after its first move: the "10 px of reach" the 2026-12-07 review measured.
+  stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  function tapFire() {
+    var sh = SHOOTERS[0];
+    if (overrun || !sh.aiming || sh.cooldownFor > 0) return;
+    fire(sh, sh.aiming, sh.onCore);
+    sh.cooldownFor = levelCooldownAt(currentLevel(), levelProgress());
+    sh.onTargetFor = 0;
+  }
 
   // ================= ARC TWO — THE ROBOTIC VACUUM FLOOR =============================
   // Design record: wiki #400 (Dave, 2026-08-20). Arc one ends, the bridge text
@@ -2230,6 +2422,7 @@
   // looking. yaw pans the camera along the floor; pitch reaches further down it.
   var arcMode = null;                 // null | 'coldopen' | 'floor'
   var arcCv = null, arcCtx = null, arcW = 0, arcH = 0, arcDpr = 1;
+  var arcInT = 0, arcInR = 0, arcInB = 0, arcInL = 0, arcInProbe = null;   // the notch and rounded corners, px
   var arcT0 = 0, arcLast = 0, arcRaf = 0;
   var arcCarried = 0;                 // arc one's score, carried in
   var arcScore = 0;
@@ -2720,19 +2913,19 @@
     c.save();
     c.font = '700 12px system-ui, sans-serif'; c.textBaseline = 'top';
     c.fillStyle = '#9fc7b8';
-    c.fillText('SCREEN ' + (rbWave + 1) + '/' + RB_WAVES.length, 14, 14);
-    c.fillStyle = v.tint; c.fillText(v.name, 14, 32);
+    c.fillText('SCREEN ' + (rbWave + 1) + '/' + RB_WAVES.length, 14 + arcInL, 14 + arcInT);
+    c.fillStyle = v.tint; c.fillText(v.name, 14 + arcInL, 32 + arcInT);
     var st = 'SCORE ' + Math.round(arcScore);
     c.textAlign = 'right'; c.fillStyle = '#fff';
-    c.font = '800 15px system-ui, sans-serif'; c.fillText(st, arcW - 14, 14);
+    c.font = '800 15px system-ui, sans-serif'; c.fillText(st, arcW - 14 - arcInR, 14 + arcInT);
     c.textAlign = 'left';
     // Integrity, same vocabulary arc one uses -- this is the same fight.
-    var bw = Math.min(220, arcW - 28);
-    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(14, arcH - 30, bw, 8);
+    var bw = Math.min(220, arcW - 28 - arcInL - arcInR);
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(14 + arcInL, arcH - 30 - arcInB, bw, 8);
     c.fillStyle = rbIntegrity > 40 ? '#4fd6a8' : '#ff5a50';
-    c.fillRect(14, arcH - 30, bw * rbIntegrity / 100, 8);
+    c.fillRect(14 + arcInL, arcH - 30 - arcInB, bw * rbIntegrity / 100, 8);
     c.font = '700 10px system-ui, sans-serif'; c.fillStyle = '#9fc7b8';
-    c.fillText('NODE INTEGRITY', 14, arcH - 46);
+    c.fillText('NODE INTEGRITY', 14 + arcInL, arcH - 46 - arcInB);
     // Crosshair: fixed to the aim point, which is what the vacuum drives toward.
     var p = rbProject(rbAim.x, rbAim.y);
     var cr = clamp(34 * p.k, 15, 74);
@@ -2750,17 +2943,17 @@
       var vv = rbVir[vi]; if (!vv.alive) continue;
       var vp = rbProject(vv.x, vv.y);
       if (vp.x >= 6 && vp.x <= arcW - 6) continue;
-      var vex = vp.x < 6 ? 8 : arcW - 8;
+      var vex = vp.x < 6 ? 8 + arcInL : arcW - 8 - arcInR;
       var urg = clamp(1 - Math.hypot(vv.x - RB_CORE.x, vv.y - RB_CORE.y) / 900, 0, 1);
       c.fillStyle = urg > 0.6 ? '#ff5a50' : '#ffd98a';
-      c.fillRect(vex - 3, clamp(vp.y, arcH * 0.30, arcH - 60) - 9, 6, 18);
+      c.fillRect(vex - 3, clamp(vp.y, arcH * 0.30, arcH - 60 - arcInB) - 9, 6, 18);
     }
     // Off-screen marker for the companion while it is away finishing a job, so a
     // helper that has left the view reads as busy rather than lost.
     if (rbMate) {
       var mp = rbProject(rbMate.x, rbMate.y);
       if (mp.x < 12 || mp.x > arcW - 12) {
-        var ex = mp.x < 12 ? 20 : arcW - 20;
+        var ex = mp.x < 12 ? 20 + arcInL : arcW - 20 - arcInR;
         c.fillStyle = '#78c8ff';
         c.beginPath(); c.moveTo(ex + (mp.x < 12 ? -10 : 10), arcH * 0.5);
         c.lineTo(ex + (mp.x < 12 ? 8 : -8), arcH * 0.5 - 9);
@@ -2770,7 +2963,7 @@
     if (rbPaused) {
       c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.85)';
       c.font = '700 13px system-ui, sans-serif';
-      c.fillText('INSPECT \u00b7 press any key to run', arcW / 2, arcH - 58);
+      c.fillText('INSPECT \u00b7 press any key to run', arcW / 2, arcH - 58 - arcInB);
       c.textAlign = 'left';
     }
     if (rbBannerT > 0) {
@@ -2987,6 +3180,15 @@
     if (!arcCv) return;
     arcW = window.innerWidth; arcH = window.innerHeight;
     arcDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!arcInProbe) {
+      arcInProbe = document.createElement('div');
+      arcInProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding:var(--sat) var(--sar) var(--sab) var(--sal)';
+      document.body.appendChild(arcInProbe);
+    }
+    var pcs = getComputedStyle(arcInProbe);
+    arcInT = parseFloat(pcs.paddingTop) || 0; arcInR = parseFloat(pcs.paddingRight) || 0;
+    arcInB = parseFloat(pcs.paddingBottom) || 0; arcInL = parseFloat(pcs.paddingLeft) || 0;
     arcCv.width = Math.round(arcW * arcDpr); arcCv.height = Math.round(arcH * arcDpr);
     arcCtx.setTransform(arcDpr, 0, 0, arcDpr, 0, 0);
     // Frame the floor to the viewport (see the note on RB_FOCAL). Lateral spread
