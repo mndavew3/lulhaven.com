@@ -320,6 +320,8 @@
   .sens input { flex:1; min-width:0; accent-color:#4fd6a8; }
   .sens .sensVal { min-width:3.2em; text-align:right; }
   .gate-sens { max-width:340px; margin:14px auto 0; font-size:14px; }
+  .gate-motion { justify-content:center; margin-top:8px; }
+  .gate-motion input { flex:0 0 auto; width:18px; height:18px; }
    /* ================= ARC TWO — THE ROBOTIC VACUUM FLOOR (Dave, 2026-08-20) =========
       Design record: wiki #400. Arc two is a different RENDERER, not a reskin --
       a 2.5D floor drawn on its own full-screen canvas with its own loop, rather
@@ -459,6 +461,7 @@
     <button id="goTutorial" class="secondary">Tutorial</button>
   </div>
   <label class="sens gate-sens">Motion sensitivity <input type="range" class="sensRange" min="20" max="150" step="5"> <span class="sensVal"></span></label>
+  <label class="sens gate-sens gate-motion"><input type="checkbox" id="useMotion"> Use motion sensors</label>
   <div id="err"></div>
  </div>
 </div>
@@ -1188,7 +1191,7 @@
   // Never pulls back an angle the phone put further out.
   function nudge(dy, dp) {
     var k = travX > 0 ? travX / ARC_X : 1;
-    var ry = ARC_X / 2 + (arcMode ? 0 : (vw / 2 - AIM_EDGE) / (k * EDGE_DAMP)), rp = (arcY || 30) / 2 + (arcMode ? 0 : (vh / 2 - AIM_EDGE) / (k * EDGE_DAMP));
+    var ry = ARC_X / 2 + (arcMode || mouseAimed ? 0 : (vw / 2 - AIM_EDGE) / (k * EDGE_DAMP)), rp = (arcY || 30) / 2 + (arcMode || mouseAimed ? 0 : (vh / 2 - AIM_EDGE) / (k * EDGE_DAMP));
     yaw = dy > 0 ? Math.min(yaw + dy, Math.max(yaw, ry)) : Math.max(yaw + dy, Math.min(yaw, -ry));
     pitch = dp > 0 ? Math.min(pitch + dp, Math.max(pitch, rp)) : Math.max(pitch + dp, Math.min(pitch, -rp));
     aim();
@@ -1508,6 +1511,17 @@
     });
   });
   showSens();
+  // USE MOTION SENSORS (Dave, 2026-12-09 18:25, option B): a computer that has motion sensors, such
+  // as his Dell Latitude 7340, is played like a desktop: switch this off once and that machine
+  // remembers it. Off, the game never listens to motion, so the arrow keys pan and the mouse aims.
+  var MOTION_KEY = 'havenGameUseMotion', useMotion = true;
+  try { useMotion = localStorage.getItem(MOTION_KEY) !== 'off'; } catch (e) {}
+  var useMotionBox = document.getElementById('useMotion');
+  useMotionBox.checked = useMotion;
+  useMotionBox.addEventListener('change', function () {
+    useMotion = useMotionBox.checked;
+    try { localStorage.setItem(MOTION_KEY, useMotion ? 'on' : 'off'); } catch (e) {}
+  });
   function wrap180(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
   function screenAngle() { var o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
   // Heading and elevation of the back of the phone, from the spec's Z-X'-Y'' angles through the
@@ -1730,8 +1744,13 @@
     // While the thumb trims, the crosshair tracks it exactly — any easing there would feel
     // like lag against your own finger. On release the trim becomes zero and this same lerp
     // becomes the snap-back. aimOX/OY carry the angle past the picture's edge (aim()).
-    var cbx = trimBoundX(), cby = vh / 2 - TRIM_MARGIN;
-    var cxT = clamp(crossTX + aimOX, -cbx, cbx), cyT = clamp(crossTY + aimOY, -cby, cby);
+    // With the mouse aiming, the crosshair is exactly the pointer, over the whole screen: nothing
+    // the keys did past the picture's edge is added (Dave, 2026-12-09 18:18: it ended up "scoped to
+    // the very top of the screen, and there's no way you can pull them down or to the right").
+    // The moment motion is seen this is a device with sensors: hand the crosshair back at once.
+    if (mouseAimed && peakRate >= MOTION_FLOOR) { mouseAimed = false; crossTX = 0; crossTY = 0; }
+    var cbx = mouseAimed ? vw / 2 - TRIM_MARGIN : trimBoundX(), cby = vh / 2 - TRIM_MARGIN;
+    var cxT = clamp(crossTX + (mouseAimed ? 0 : aimOX), -cbx, cbx), cyT = clamp(crossTY + (mouseAimed ? 0 : aimOY), -cby, cby);
     if ((dragging && !dragPans) || mouseAimed) { crossX = cxT; crossY = cyT; }   // a mouse aims with no lag
     else { var cs = 1 - Math.pow(0.7, kdt * 60); crossX += (cxT - crossX) * cs; crossY += (cyT - crossY) * cs; }
 
@@ -2077,9 +2096,11 @@
   // Only the two beats of toast coaching below are conditional; spawning/campaign start
   // is unchanged either way.
   function listen(skipTutorial) {
-    window.addEventListener('devicemotion', onMotion, true);
-    window.addEventListener('deviceorientation', onOrientation, true);
-    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    var mfn = useMotion ? 'addEventListener' : 'removeEventListener';   // the start-screen switch
+    window[mfn]('devicemotion', onMotion, true);
+    window[mfn]('deviceorientation', onOrientation, true);
+    window[mfn]('deviceorientationabsolute', onOrientation, true);
+    if (!useMotion) peakRate = 0;
     yaw = 0; pitch = 0; oriSrc = null; aim();   // where the phone points now is the start
     started = true;
     runStart = performance.now();   // the approach clock starts when the run does
@@ -2150,7 +2171,7 @@
         tutorialBeat = 1;
         toast(coarse
           ? 'No movement detected. Drag to look around. To look by turning, allow motion access and reload.'
-          : 'Arrow keys, WASD or a mouse drag to look around, mouse wheel to zoom.', 9000);
+          : 'Arrow keys or WASD to look around, the mouse to aim, mouse wheel to zoom.', 9000);
         noMotionToastSeq = toastSeq;
         setTimeout(beatTwo, 9600);
       }
@@ -2413,7 +2434,7 @@
     if (dragId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (levelAdShowing || (e.target.closest && e.target.closest('button, a, input, select, label, #gate'))) return;
     // A mouse aims rather than drags (see mouseAim below); a click shoots when fire is OFF.
-    if (e.pointerType === 'mouse' && !arcMode) { if (started && !autoFire) tapFire(); return; }
+    if (e.pointerType === 'mouse' && !arcMode && peakRate < MOTION_FLOOR) { if (started && !autoFire) tapFire(); return; }
     mouseAimed = false;   // a finger or pen took over: the crosshair eases home again
     dragPans = !!arcMode || peakRate < MOTION_FLOOR;
     trimStart(e.clientX, e.clientY);
@@ -2435,13 +2456,28 @@
   // mouse." So a mouse aims: the crosshair follows the pointer, no button needed, and stays
   // where the mouse left it; the arrow keys pan the picture. Arc two has no crosshair.
   var mouseAimed = false;
-  window.addEventListener('pointermove', function mouseAim(e) {
-    if (e.pointerType !== 'mouse' || !started || arcMode || levelAdShowing) return;
+  // Dave, 2026-12-09 18:20: "The crosshairs should jump to the pointer whenever the screen is in
+  // focus and the pointer is on the screen." So the pointer coming back on (pointerover) and the
+  // window regaining focus with the pointer already over it also put the crosshair there.
+  var ptrIn = null;   // the pointer's last position while it is over the page, or null when off it
+  window.addEventListener('pointermove', mouseAim);
+  document.addEventListener('pointerover', mouseAim);
+  document.documentElement.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') ptrIn = null; });
+  window.addEventListener('focus', function () { if (ptrIn) mouseAim({ pointerType: 'mouse', clientX: ptrIn[0], clientY: ptrIn[1] }); });
+  function mouseAim(e) {
+    if (e.pointerType !== 'mouse') return;
+    ptrIn = [e.clientX, e.clientY];
+    if (!started || arcMode || levelAdShowing) return;
+    // Dave, 2026-12-09 18:15: "where the device has sensors I would leave it alone. We're only
+    // changing things for devices that have no sensors." Once motion is seen, the mouse goes
+    // back to what it did before (a drag trims the crosshair) and the crosshair eases home.
+    if (peakRate >= MOTION_FLOOR) { if (mouseAimed) { mouseAimed = false; crossTX = 0; crossTY = 0; } return; }
+    if (!mouseAimed) { yaw = clamp(yaw, -ARC_X / 2, ARC_X / 2); pitch = clamp(pitch, -arcY / 2, arcY / 2); aim(); }
     mouseAimed = true;
-    var bx = trimBoundX();
+    var bx = vw / 2 - TRIM_MARGIN;
     crossTX = clamp(e.clientX - vw / 2, -bx, bx);
     crossTY = clamp(e.clientY - vh / 2, -(vh / 2 - TRIM_MARGIN), vh / 2 - TRIM_MARGIN);
-  });
+  }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
   window.addEventListener('blur', function () { if (dragId !== null) { dragId = null; trimEnd(); } });
