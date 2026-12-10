@@ -760,6 +760,9 @@
     // ---- level pass: every one of this level's own contacts has resolved — killed or
     // breached, "whatever" — not a clock. "into level you go up" (Dave, 2026-08-07).
     if (levelSpawned >= lv.count && levelResolved >= lv.count) {
+      // The last IP42 on this screen is gone: any voice still speaking stops here, before the
+      // next dialogue starts (Dave, 2026-12-09 18:41).
+      stopVO();
       // Clearing a level is itself a reward now (Dave, 2026-08-09): recover a third
       // of max integrity, capped at full. Applies even on the campaign's last level —
       // harmless, since nothing spends integrity after the run ends.
@@ -1376,11 +1379,20 @@
   bgMusic.loop = true;
   var MUSIC_QUIET = 0.07, MUSIC_DUCKED = 0.0225;   // halved (Dave, 2026-08-16)
   bgMusic.volume = MUSIC_QUIET;
-  var voGateNarrator = new Audio('../assets/audio/vo-gate-narrator.mp3?v=84a78eb2');
-  var voAlIntro = new Audio('../assets/audio/vo-al-intro-haven.mp3?v=d45d5cee');
-  var voAlMain = new Audio('../assets/audio/vo-al-main-haven.mp3?v=cbf88575');
+  var voGateNarrator = new Audio('../assets/audio/vo-gate-narrator.mp3?v=ea17f02f');
+  var voAlIntro = new Audio('../assets/audio/vo-al-intro-haven.mp3?v=18a72797');
+  var voAlMain = new Audio('../assets/audio/vo-al-main-haven.mp3?v=25d3c74a');
 
+  // ONE voice at a time (Dave, 2026-12-09 18:37: clearing the first screen quickly, the next
+  // voice "does not wait for the original voice to stop. The original voice does not stop.").
+  // A new line stops whatever line is still playing.
+  var VOICES = [voGateNarrator, voAlIntro, voAlMain];
+  function stopVO() {
+    VOICES.forEach(function (v) { if (!v.paused) { v.pause(); v.currentTime = 0; } });
+    bgMusic.volume = MUSIC_QUIET;
+  }
   function playVO(clip) {
+    VOICES.forEach(function (v) { if (v !== clip && !v.paused) { v.pause(); v.currentTime = 0; } });
     bgMusic.volume = MUSIC_DUCKED;
     var restore = function () { bgMusic.volume = MUSIC_QUIET; clip.removeEventListener('ended', restore); };
     clip.addEventListener('ended', restore);
