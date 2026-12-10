@@ -93,9 +93,16 @@ def stamp(path: Path) -> str:
         return "stamped"
     return "unchanged"
 
+# Standalone pages are published exactly as written: no shared nav, footer or beacon.
+# Dave, 2026-12-10: his insights page changes in nothing but its font line and noindex tag.
+STANDALONE = {"claude-code-insights.html"}
+
 def main():
     results = []
     for page in sorted(SITE.glob("*.html")):
+        if page.name in STANDALONE:
+            results.append((page.name, "standalone"))
+            continue
         if page.name == "index.html":
             # index owns its styled nav/footer — beacon only.
             html = page.read_text(encoding="utf-8")
