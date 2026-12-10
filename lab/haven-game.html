@@ -2412,6 +2412,8 @@
   window.addEventListener('pointerdown', function (e) {
     if (dragId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (levelAdShowing || (e.target.closest && e.target.closest('button, a, input, select, label, #gate'))) return;
+    // A mouse aims rather than drags (see mouseAim below); a click shoots when fire is OFF.
+    if (e.pointerType === 'mouse' && !arcMode) { if (started && !autoFire) tapFire(); return; }
     dragPans = !!arcMode || peakRate < MOTION_FLOOR;
     trimStart(e.clientX, e.clientY);
     if (dragging) { dragId = e.pointerId; downAt = performance.now(); }
@@ -2427,6 +2429,16 @@
     dragId = null; trimEnd();
     if (tap && !autoFire && !arcMode) tapFire();
   }
+  // Dave, 2026-12-09 17:58: on a desktop "the game haven screen is supposed to be moved around
+  // by the arrow keys. However, fine-tuning the crosshairs is supposed to be done with the
+  // mouse." So a mouse aims: the crosshair follows the pointer, no button needed, and stays
+  // where the mouse left it; the arrow keys pan the picture. Arc two has no crosshair.
+  window.addEventListener('pointermove', function mouseAim(e) {
+    if (e.pointerType !== 'mouse' || !started || arcMode || levelAdShowing) return;
+    var bx = trimBoundX();
+    crossTX = clamp(e.clientX - vw / 2, -bx, bx);
+    crossTY = clamp(e.clientY - vh / 2, -(vh / 2 - TRIM_MARGIN), vh / 2 - TRIM_MARGIN);
+  });
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
   window.addEventListener('blur', function () { if (dragId !== null) { dragId = null; trimEnd(); } });
