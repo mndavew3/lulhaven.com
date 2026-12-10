@@ -1732,7 +1732,7 @@
     // becomes the snap-back. aimOX/OY carry the angle past the picture's edge (aim()).
     var cbx = trimBoundX(), cby = vh / 2 - TRIM_MARGIN;
     var cxT = clamp(crossTX + aimOX, -cbx, cbx), cyT = clamp(crossTY + aimOY, -cby, cby);
-    if (dragging && !dragPans) { crossX = cxT; crossY = cyT; }
+    if ((dragging && !dragPans) || mouseAimed) { crossX = cxT; crossY = cyT; }   // a mouse aims with no lag
     else { var cs = 1 - Math.pow(0.7, kdt * 60); crossX += (cxT - crossX) * cs; crossY += (cyT - crossY) * cs; }
 
     // Player: direct input, unchanged. Gnomes: migrate toward the nearest unclaimed
@@ -2414,6 +2414,7 @@
     if (levelAdShowing || (e.target.closest && e.target.closest('button, a, input, select, label, #gate'))) return;
     // A mouse aims rather than drags (see mouseAim below); a click shoots when fire is OFF.
     if (e.pointerType === 'mouse' && !arcMode) { if (started && !autoFire) tapFire(); return; }
+    mouseAimed = false;   // a finger or pen took over: the crosshair eases home again
     dragPans = !!arcMode || peakRate < MOTION_FLOOR;
     trimStart(e.clientX, e.clientY);
     if (dragging) { dragId = e.pointerId; downAt = performance.now(); }
@@ -2433,8 +2434,10 @@
   // by the arrow keys. However, fine-tuning the crosshairs is supposed to be done with the
   // mouse." So a mouse aims: the crosshair follows the pointer, no button needed, and stays
   // where the mouse left it; the arrow keys pan the picture. Arc two has no crosshair.
+  var mouseAimed = false;
   window.addEventListener('pointermove', function mouseAim(e) {
     if (e.pointerType !== 'mouse' || !started || arcMode || levelAdShowing) return;
+    mouseAimed = true;
     var bx = trimBoundX();
     crossTX = clamp(e.clientX - vw / 2, -bx, bx);
     crossTY = clamp(e.clientY - vh / 2, -(vh / 2 - TRIM_MARGIN), vh / 2 - TRIM_MARGIN);
